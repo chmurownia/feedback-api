@@ -1,0 +1,55 @@
+name: Deploy feedback API
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: feedback-api-deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  TF_VAR_allowed_origin: ${{ vars.FEEDBACK_ALLOWED_ORIGIN }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Test Lambda
+        run: python -m unittest discover -s tests -v
+      - name: Check deployment variables
+        run: |
+          test -n "$AWS_REGION"
+          test -n "$AWS_ROLE_ARN"
+          test -n "$TF_STATE_BUCKET"
+          test -n "$TF_VAR_allowed_origin"
+      - uses: aws-actions/configure-aws-credentials@v4.3.1
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: 1.10.5
+      - name: Terraform format check
+        run: terraform -chdir=terraform fmt -check
+      - name: Terraform init
+        run: |
+          terraform -chdir=terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=feedback-api/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION"
+      - name: Terraform validate
+        run: terraform -chdir=terraform validate
+      - name: Terraform plan
+        run: terraform -chdir=terraform plan -input=false -out=/tmp/feedback-api.tfplan
+      - name: Terraform apply
+        run: terraform -chdir=terraform apply -input=false /tmp/feedback-api.tfplan
