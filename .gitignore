@@ -1,6 +1,10 @@
 # Local .terraform directories
 .terraform/
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # .tfstate files
 *.tfstate
 *.tfstate.*
