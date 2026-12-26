@@ -21,12 +21,12 @@ terraform {
 provider "aws" {}
 
 variable "allowed_origin" {
-  description = "Origin of the feedback website, without a trailing slash."
+  description = "Comma-separated browser origins allowed to call the API, without trailing slashes."
   type        = string
 
   validation {
-    condition     = can(regex("^https?://[^/]+$", var.allowed_origin))
-    error_message = "allowed_origin must be an HTTP(S) origin without a trailing slash."
+    condition     = alltrue([for o in split(",", var.allowed_origin) : can(regex("^https?://[^/]+$", trimspace(o)))])
+    error_message = "allowed_origin must be one or more comma-separated HTTP(S) origins without trailing slashes."
   }
 }
 
@@ -112,7 +112,7 @@ resource "aws_apigatewayv2_api" "feedback" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = [var.allowed_origin]
+    allow_origins = [for o in split(",", var.allowed_origin) : trimspace(o)]
     allow_methods = ["GET", "POST", "OPTIONS"]
     allow_headers = ["content-type"]
   }
@@ -126,7 +126,7 @@ resource "aws_apigatewayv2_integration" "feedback" {
 }
 
 resource "aws_apigatewayv2_route" "feedback" {
-  for_each  = toset(["GET /feedback", "POST /feedback"])
+  for_each  = toset(["GET /feedback", "POST /feedback", "GET /docs", "GET /openapi.json"])
   api_id    = aws_apigatewayv2_api.feedback.id
   route_key = each.value
   target    = "integrations/${aws_apigatewayv2_integration.feedback.id}"
@@ -148,7 +148,7 @@ resource "aws_lambda_permission" "api_gateway" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.feedback.function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.feedback.execution_arn}/*/*/feedback"
+  source_arn    = "${aws_apigatewayv2_api.feedback.execution_arn}/*/*"
 }
 
 output "api_url" {
