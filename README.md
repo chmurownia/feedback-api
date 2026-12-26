@@ -20,7 +20,14 @@ unordered and eventually consistent. To fetch all feedback, repeat the request
 with `?next_token=<next_token>` until `next_token` is null. Each page contains
 at most 100 items (and can contain fewer).
 
-Both endpoints are **public**, including feedback and names. CORS only limits
+## Documentation
+
+- Interactive Swagger UI: `GET $API_URL/docs`. Students can try requests
+  directly from this page. It loads Swagger UI from the jsDelivr CDN.
+- OpenAPI 3 spec: `GET $API_URL/openapi.json`.
+- JavaScript guide for students: [docs/javascript.md](docs/javascript.md).
+
+All endpoints are **public**, including feedback and names. CORS only limits
 browser access; it is not authentication. Do not submit sensitive information.
 Rate limits and Lambda concurrency limits reduce, but do not prevent, abuse or
 AWS charges. Add authentication or other abuse controls before using this for
@@ -42,7 +49,10 @@ private classes.
    - `AWS_ROLE_ARN`: deployment role ARN assumed through OIDC.
    - `TF_STATE_BUCKET`: existing state bucket name.
    - `FEEDBACK_ALLOWED_ORIGIN`: exact website origin, e.g.
-     `https://feedback.example.com`, without a trailing slash.
+     `https://feedback.example.com`, without a trailing slash. Use a
+     comma-separated list for several origins, e.g.
+     `http://localhost:5500,https://students.example.com`. The Swagger page
+     is served from the API itself, so it does not need an entry.
 4. Push to `main` or run the **Deploy feedback API** workflow on `main`.
    Terraform stores state at `feedback-api/terraform.tfstate` and outputs
    `api_url` in the workflow log. Use that URL as `API_URL` above.

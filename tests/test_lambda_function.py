@@ -88,6 +88,15 @@ class FeedbackTests(unittest.TestCase):
         status, _ = self.invoke("DELETE /feedback")
         self.assertEqual(status, 404)
 
+    def test_docs_and_spec(self):
+        result = app.handler({"routeKey": "GET /docs"}, None)
+        self.assertEqual(result["statusCode"], 200)
+        self.assertIn("text/html", result["headers"]["content-type"])
+        self.assertIn("openapi.json", result["body"])
+        status, spec = self.invoke("GET /openapi.json")
+        self.assertEqual(status, 200)
+        self.assertEqual(set(spec["paths"]["/feedback"]), {"get", "post"})
+
 
 if __name__ == "__main__":
     unittest.main()

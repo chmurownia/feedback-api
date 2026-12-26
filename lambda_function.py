@@ -16,8 +16,161 @@ def response(status, body):
     }
 
 
+SWAGGER_UI_VERSION = "5.17.14"
+
+DOCS_HTML = """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Feedback API docs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@%(v)s/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@%(v)s/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({ url: "openapi.json", dom_id: "#swagger-ui" });
+  </script>
+</body>
+</html>
+""" % {"v": SWAGGER_UI_VERSION}
+
+FEEDBACK_ITEM = {
+    "type": "object",
+    "required": ["id", "grade", "feedback", "created_at"],
+    "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "grade": {"type": "integer", "minimum": 1, "maximum": 6},
+        "feedback": {"type": "string"},
+        "name": {"type": "string"},
+        "created_at": {"type": "string", "format": "date-time"},
+    },
+}
+
+
+def error_response(description):
+    return {
+        "description": description,
+        "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/Error"}}
+        },
+    }
+
+
+OPENAPI_SPEC = {
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Feedback API",
+        "version": "1.0.0",
+        "description": (
+            "Public API for submitting and reading class feedback. "
+            "All data is public: do not submit sensitive information."
+        ),
+    },
+    "servers": [{"url": "/"}],
+    "paths": {
+        "/feedback": {
+            "post": {
+                "summary": "Submit feedback",
+                "operationId": "createFeedback",
+                "requestBody": {
+                    "required": True,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["grade", "feedback"],
+                                "properties": {
+                                    "grade": {"type": "integer", "minimum": 1, "maximum": 6},
+                                    "feedback": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 5000,
+                                    },
+                                    "name": {"type": "string", "maxLength": 100},
+                                },
+                            },
+                            "example": {
+                                "name": "Alex",
+                                "grade": 5,
+                                "feedback": "Helpful class",
+                            },
+                        }
+                    },
+                },
+                "responses": {
+                    "201": {
+                        "description": "Feedback saved",
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/FeedbackItem"}
+                            }
+                        },
+                    },
+                    "400": error_response("Invalid request"),
+                },
+            },
+            "get": {
+                "summary": "List feedback",
+                "description": (
+                    "Returns up to 100 items, unordered. Repeat the request with "
+                    "next_token until it is null to read everything."
+                ),
+                "operationId": "listFeedback",
+                "parameters": [
+                    {
+                        "name": "next_token",
+                        "in": "query",
+                        "required": False,
+                        "schema": {"type": "string", "format": "uuid"},
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of feedback",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "items": {
+                                            "type": "array",
+                                            "items": {"$ref": "#/components/schemas/FeedbackItem"},
+                                        },
+                                        "next_token": {"type": "string", "nullable": True},
+                                    },
+                                }
+                            }
+                        },
+                    },
+                    "400": error_response("Invalid next_token"),
+                },
+            },
+        }
+    },
+    "components": {
+        "schemas": {
+            "FeedbackItem": FEEDBACK_ITEM,
+            "Error": {
+                "type": "object",
+                "properties": {"error": {"type": "string"}},
+            },
+        }
+    },
+}
+
+
 def handler(event, context):
     route = event.get("routeKey")
+    if route == "GET /docs":
+        return {
+            "statusCode": 200,
+            "headers": {"content-type": "text/html; charset=utf-8"},
+            "body": DOCS_HTML,
+        }
+    if route == "GET /openapi.json":
+        return response(200, OPENAPI_SPEC)
     if route == "POST /feedback":
         return create_feedback(event)
     if route == "GET /feedback":
