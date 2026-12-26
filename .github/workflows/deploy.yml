@@ -18,6 +18,7 @@ env:
   AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
   TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
   TF_VAR_allowed_origin: ${{ vars.FEEDBACK_ALLOWED_ORIGIN }}
+  TF_VAR_api_key: ${{ secrets.FEEDBACK_API_KEY }}
 
 jobs:
   deploy:
@@ -32,6 +33,7 @@ jobs:
           test -n "$AWS_ROLE_ARN"
           test -n "$TF_STATE_BUCKET"
           test -n "$TF_VAR_allowed_origin"
+          test -n "$TF_VAR_api_key"
       - uses: aws-actions/configure-aws-credentials@v4.3.1
         with:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}

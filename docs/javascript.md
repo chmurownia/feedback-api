@@ -4,11 +4,14 @@ Your teacher will give you the API URL. In the examples it is called `API_URL`
 (for example `https://abc123.execute-api.eu-central-1.amazonaws.com`, with no
 trailing slash).
 
-You can try every request first in the interactive docs at `API_URL/docs`.
-Open the page, pick an endpoint, click **Try it out**, then **Execute**.
+Your teacher will also give you the API key. Send it in the `x-api-key`
+header on every `/feedback` request. Without it the API answers `401`.
 
-The API is public. Anyone can read what you send, so do not submit passwords
-or personal data.
+You can try every request first in the interactive docs at `API_URL/docs`.
+Open the page, click **Authorize** and paste the key, pick an endpoint, click **Try it out**, then **Execute**.
+
+Everyone with the key can read what you send, so do not submit passwords or
+personal data. Do not publish the key (for example in a public repository).
 
 ## Where your code runs
 
@@ -31,11 +34,12 @@ Fields:
 
 ```js
 const API_URL = "https://YOUR-API-URL";
+const API_KEY = "YOUR-API-KEY";
 
 async function sendFeedback({ name, grade, feedback }) {
   const response = await fetch(`${API_URL}/feedback`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-api-key": API_KEY },
     body: JSON.stringify({ name, grade, feedback }),
   });
   const data = await response.json();
@@ -69,7 +73,7 @@ async function getAllFeedback() {
     const url = new URL(`${API_URL}/feedback`);
     if (nextToken) url.searchParams.set("next_token", nextToken);
 
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: { "x-api-key": API_KEY } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
 
@@ -96,13 +100,14 @@ getAllFeedback().then((items) => console.log(`Got ${items.length} items`, items)
 
 <script>
   const API_URL = "https://YOUR-API-URL";
+const API_KEY = "YOUR-API-KEY";
 
   document.getElementById("form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(event.target);
     const response = await fetch(`${API_URL}/feedback`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-api-key": API_KEY },
       body: JSON.stringify({
         name: form.get("name"),
         grade: Number(form.get("grade")),
@@ -123,5 +128,6 @@ getAllFeedback().then((items) => console.log(`Got ${items.length} items`, items)
 |--------------------------------------|------------------------------------------------------------|
 | `CORS` error in the browser console  | Your page origin is not allowed. Ask your teacher.         |
 | `400` "Grade must be an integer..."  | Send `grade` as a number from 1 to 6, not a string.        |
+| `401` "Missing or invalid API key"   | Send the `x-api-key` header with the key from your teacher.|
 | `400` "Invalid JSON body"            | Use `JSON.stringify` and the `content-type` header.        |
 | `429 Too Many Requests`              | Too many requests at once. Wait a moment and retry.        |

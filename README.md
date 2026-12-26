@@ -12,6 +12,7 @@ Invalid requests return HTTP 400.
 
 ```sh
 curl -X POST "$API_URL/feedback" -H 'content-type: application/json' \
+  -H "x-api-key: $API_KEY" \
   -d '{"name":"Alex","grade":5,"feedback":"Helpful class"}'
 ```
 
@@ -27,11 +28,15 @@ at most 100 items (and can contain fewer).
 - OpenAPI 3 spec: `GET $API_URL/openapi.json`.
 - JavaScript guide for students: [docs/javascript.md](docs/javascript.md).
 
-All endpoints are **public**, including feedback and names. CORS only limits
-browser access; it is not authentication. Do not submit sensitive information.
-Rate limits and Lambda concurrency limits reduce, but do not prevent, abuse or
-AWS charges. Add authentication or other abuse controls before using this for
-private classes.
+`/feedback` requests need the shared class key in an `x-api-key` header;
+otherwise the API returns HTTP 401. `/docs` and `/openapi.json` are open. In
+Swagger UI, click **Authorize** and paste the key. The key is shared, and any
+key used in browser JavaScript is visible to whoever opens the page, so it
+only keeps out people who do not have it. Feedback and names are visible to
+every key holder, so do not submit sensitive information. CORS only limits
+browser access; it is not authentication. Rate limits and Lambda concurrency
+limits reduce, but do not prevent, abuse or AWS charges. Use per-user
+authentication before storing anything private.
 
 ## Deployment
 
@@ -53,7 +58,10 @@ private classes.
      comma-separated list for several origins, e.g.
      `http://localhost:5500,https://students.example.com`. The Swagger page
      is served from the API itself, so it does not need an entry.
-4. Push to `main` or run the **Deploy feedback API** workflow on `main`.
+4. Set the GitHub Actions repository **secret** `FEEDBACK_API_KEY` to a random
+   string of at least 16 characters (for example `openssl rand -hex 24`).
+   Give it to students. To rotate it, change the secret and redeploy.
+5. Push to `main` or run the **Deploy feedback API** workflow on `main`.
    Terraform stores state at `feedback-api/terraform.tfstate` and outputs
    `api_url` in the workflow log. Use that URL as `API_URL` above.
 

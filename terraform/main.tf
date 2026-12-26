@@ -30,6 +30,17 @@ variable "allowed_origin" {
   }
 }
 
+variable "api_key" {
+  description = "Shared secret that clients send in the x-api-key header."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.api_key) >= 16
+    error_message = "api_key must be at least 16 characters."
+  }
+}
+
 resource "aws_dynamodb_table" "feedback" {
   name         = "feedback-api"
   billing_mode = "PAY_PER_REQUEST"
@@ -101,6 +112,7 @@ resource "aws_lambda_function" "feedback" {
   environment {
     variables = {
       TABLE_NAME = aws_dynamodb_table.feedback.name
+      API_KEY    = var.api_key
     }
   }
 
@@ -114,7 +126,7 @@ resource "aws_apigatewayv2_api" "feedback" {
   cors_configuration {
     allow_origins = [for o in split(",", var.allowed_origin) : trimspace(o)]
     allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_headers = ["content-type"]
+    allow_headers = ["content-type", "x-api-key"]
   }
 }
 

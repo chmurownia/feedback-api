@@ -18,7 +18,7 @@ class FeedbackTests(unittest.TestCase):
         self.table = MagicMock()
         self.resource = MagicMock()
         self.resource.Table.return_value = self.table
-        self.env = patch.dict(os.environ, {"TABLE_NAME": "feedback"})
+        self.env = patch.dict(os.environ, {"TABLE_NAME": "feedback", "API_KEY": "secret-key"})
         self.env.start()
         self.boto = patch.object(app.boto3, "resource", return_value=self.resource, create=True)
         self.boto.start()
@@ -26,6 +26,7 @@ class FeedbackTests(unittest.TestCase):
         self.addCleanup(self.boto.stop)
 
     def invoke(self, route, **kwargs):
+        kwargs.setdefault("headers", {"X-Api-Key": "secret-key"})
         result = app.handler({"routeKey": route, **kwargs}, None)
         return result["statusCode"], json.loads(result["body"])
 
@@ -96,6 +97,20 @@ class FeedbackTests(unittest.TestCase):
         status, spec = self.invoke("GET /openapi.json")
         self.assertEqual(status, 200)
         self.assertEqual(set(spec["paths"]["/feedback"]), {"get", "post"})
+
+    def test_api_key_required(self):
+        for headers in ({}, {"x-api-key": "wrong"}):
+            for route in ("POST /feedback", "GET /feedback"):
+                with self.subTest(route=route, headers=headers):
+                    status, _ = self.invoke(route, headers=headers, body="{}")
+                    self.assertEqual(status, 401)
+        self.table.put_item.assert_not_called()
+        self.table.scan.assert_not_called()
+        with patch.dict(os.environ, {"API_KEY": ""}):
+            status, _ = self.invoke("GET /feedback", headers={"x-api-key": ""})
+            self.assertEqual(status, 401)
+        result = app.handler({"routeKey": "GET /docs"}, None)
+        self.assertEqual(result["statusCode"], 200)
 
 
 if __name__ == "__main__":

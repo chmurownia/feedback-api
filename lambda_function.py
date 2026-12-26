@@ -1,5 +1,6 @@
 import base64
 import binascii
+import hmac
 import json
 import os
 import uuid
@@ -69,6 +70,7 @@ OPENAPI_SPEC = {
         ),
     },
     "servers": [{"url": "/"}],
+    "security": [{"ApiKey": []}],
     "paths": {
         "/feedback": {
             "post": {
@@ -109,6 +111,7 @@ OPENAPI_SPEC = {
                         },
                     },
                     "400": error_response("Invalid request"),
+                    "401": error_response("Missing or invalid API key"),
                 },
             },
             "get": {
@@ -145,11 +148,15 @@ OPENAPI_SPEC = {
                         },
                     },
                     "400": error_response("Invalid next_token"),
+                    "401": error_response("Missing or invalid API key"),
                 },
             },
         }
     },
     "components": {
+        "securitySchemes": {
+            "ApiKey": {"type": "apiKey", "in": "header", "name": "x-api-key"}
+        },
         "schemas": {
             "FeedbackItem": FEEDBACK_ITEM,
             "Error": {
@@ -159,6 +166,17 @@ OPENAPI_SPEC = {
         }
     },
 }
+
+
+def api_key_valid(event):
+    expected = os.environ.get("API_KEY", "")
+    headers = event.get("headers") or {}
+    provided = next(
+        (v for k, v in headers.items() if k.lower() == "x-api-key"), ""
+    )
+    return bool(expected) and hmac.compare_digest(
+        provided.encode("utf-8"), expected.encode("utf-8")
+    )
 
 
 def handler(event, context):
@@ -171,9 +189,11 @@ def handler(event, context):
         }
     if route == "GET /openapi.json":
         return response(200, OPENAPI_SPEC)
-    if route == "POST /feedback":
-        return create_feedback(event)
-    if route == "GET /feedback":
+    if route in ("POST /feedback", "GET /feedback"):
+        if not api_key_valid(event):
+            return response(401, {"error": "Missing or invalid API key"})
+        if route == "POST /feedback":
+            return create_feedback(event)
         return list_feedback(event)
     return response(404, {"error": "Not found"})
 
